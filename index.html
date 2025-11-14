@@ -89,14 +89,6 @@
         background-position: 0 100%;
         color: #1F2937; /* gray-800 */
       }
-      .prose-custom a.link-bad {
-        text-decoration: line-through;
-        color: rgba(239, 68, 68, 0.7);
-        background-image: none;
-      }
-      .prose-custom a.link-bad:hover {
-        color: rgb(239, 68, 68);
-      }
     </style>
   </head>
   <body class="bg-slate-50 text-gray-800">
@@ -107,12 +99,7 @@
       import { GoogleGenAI } from "@google/genai";
       import { marked } from 'marked';
 
-      // --- START OF INLINED CODE ---
-      
-      // --- TYPES (types.ts) ---
-      // Interfaces are defined inline in components or are simple enough not to need explicit definitions.
-
-      // --- CONSTANTS (constants.ts) ---
+      // --- CONSTANTS ---
       const RESPONSE_FORMATS = [
           { id: 'EO', name: 'Email Outline', description: 'Full detailed outline with email response.' },
           { id: 'CL', name: 'CHAT/RAC notes', description: 'Simplified outline for quick internal review.' },
@@ -157,10 +144,6 @@
       - **VERIFICATION:** Before outputting a URL, perform a mental check to ensure the domain is correct and the path is plausible. Typos in URLs are a common source of errors.
       - When providing links, output the raw URL directly without markdown formatting (e.g., https://stripe.com/docs instead of [Stripe Docs](https://stripe.com/docs)).
       - **Distressed User Analysis:** A 3-part analysis: **1. Emotion:** Identify the user's primary emotion (e.g., frustrated, anxious). **2. Trigger:** Pinpoint the specific event or issue that caused this emotion. **3. Strategy:** Recommend a communication strategy to address this emotion (e.g., 'Use validating language and provide a clear, step-by-step plan to reduce anxiety.'). This section is required in all formats.
-
-      --- BLOCKED LINKS (DO NOT USE) ---
-      The following links have been identified as broken, not public, or otherwise incorrect. DO NOT include them in your response under any circumstances. If a necessary resource is on this list, you must explain the information in text instead of providing a link.
-      {blocked_links_list}
       `;
       
       const AI_FORMAT_RULES = {
@@ -330,24 +313,17 @@
           return ( <div className="bg-white rounded-2xl p-6 cartoon-card flex flex-col space-y-6 h-full"> <div className="flex-grow flex flex-col min-h-0"> <div className="flex justify-between items-center mb-2"> <label htmlFor="userInput" className="block text-xs font-bold uppercase tracking-wider text-gray-600">Case Context & User Prompt</label> <button onClick={onOpenSettings} className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 transition-colors font-semibold" aria-label="Customize system prompt"> <SettingsIcon className="w-4 h-4" /> <span>Customize Rules</span> </button> </div> <div className="relative w-full flex-grow"> <textarea id="userInput" value={userInput} onChange={(e) => setUserInput(e.target.value)} placeholder="Paste the user's issue, case notes, or any relevant context here..." className="w-full h-full bg-slate-50 rounded-xl p-3 pr-10 pb-8 text-gray-800 placeholder-gray-400 cartoon-input resize-y" rows={10} autoFocus /> {userInput && (<button onClick={() => setUserInput('')} className="absolute top-2.5 right-2.5 p-1 text-gray-400 hover:text-gray-600 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-50 focus:ring-blue-500 transition-colors" aria-label="Clear input"><svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" /></svg></button>)} <div className="absolute bottom-2.5 right-3.5 text-xs text-gray-500 pointer-events-none"> {isCountingTokens ? 'Counting...' : `${tokenCount} tokens`} </div> </div> </div> <div> <FormatSelector selectedFormats={selectedFormats} setSelectedFormats={setSelectedFormats} /> </div> <div className="pt-4 border-t-2 border-gray-200"> <div className="flex items-center gap-3"> <button onClick={onClearAll} disabled={isClearDisabled} className="flex-shrink-0 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-4 rounded-xl cartoon-button" aria-label="Clear all inputs and outputs">Clear All</button> <button onClick={onGenerate} disabled={isGenerateDisabled} className="w-full flex items-center justify-center bg-blue-500 text-white font-bold py-3 px-4 rounded-xl cartoon-button"> {isLoading ? <><LoadingSpinner />Generating...</> : 'Generate Response'} </button> </div> </div> </div> );
       };
 
-      const OutputPanel = ({ output, isLoading, error, onRegenerate, linkFeedback, onLinkFeedback, showLinkFeedback }) => {
+      const OutputPanel = ({ output, isLoading, error, onRegenerate }) => {
           const [copied, setCopied] = useState(false);
           const outputContainerRef = useRef(null);
           const renderedOutput = useMemo(() => {
               if (!output) return '';
-              const processedOutput = output.replace(/(?<![a-zA-Z0-9+-.]:\/\/)(?<!@)\bwww\.[^\s<>()]+/g, 'https://$&');
               marked.setOptions({ breaks: true, gfm: true });
-              return marked.parse(processedOutput);
+              return marked.parse(output);
           }, [output]);
           useEffect(() => { if (copied) { const timer = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(timer); } }, [copied]);
-          useEffect(() => {
-              if (!outputContainerRef.current) return;
-              outputContainerRef.current.querySelectorAll('.link-controls-container').forEach(el => el.remove());
-              if (!showLinkFeedback) return;
-              const links = Array.from(outputContainerRef.current.querySelectorAll('a'));
-              links.forEach(link => { /* ... (link feedback logic remains the same) ... */ });
-          }, [renderedOutput, linkFeedback, onLinkFeedback, showLinkFeedback]);
-          const handleCopy = () => { navigator.clipboard.writeText(output); setCopied(true); };
+          const handleCopy = () => { if(output) { navigator.clipboard.writeText(output); setCopied(true); } };
+          
           return ( <div className="bg-white rounded-2xl cartoon-card flex flex-col h-full"> <div className="flex justify-between items-center p-4 border-b-2 border-gray-200 flex-wrap gap-2"> <h2 className="text-lg font-bold text-gray-800">Generated Output</h2> <div className="flex items-center space-x-2"> {(output || error) && !isLoading && (<button onClick={onRegenerate} disabled={isLoading} className="flex items-center space-x-2 text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2 px-3 rounded-md transition duration-200" aria-label="Regenerate response"><RefreshIcon /><span>Regenerate</span></button>)} {output && (<button onClick={handleCopy} className="flex items-center space-x-2 text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2 px-3 rounded-md transition duration-200" aria-label="Copy output text">{copied ? <CheckIcon /> : <CopyIcon />}<span>{copied ? 'Copied!' : 'Copy Text'}</span></button>)} </div> </div> <div className="p-6 flex-grow relative overflow-y-auto"> {isLoading && !output && (<div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center"><LoadingSpinner /><p className="mt-4 text-gray-500">The AI is thinking...</p></div>)} {error && (<div className="text-red-600 bg-red-100 p-4 rounded-xl"><p className="font-bold">An error occurred:</p><p>{error}</p></div>)} {!isLoading && !error && !output && <OutputPlaceholder />} {output && (<div ref={outputContainerRef} className="prose prose-sm prose-custom max-w-none text-gray-800 leading-relaxed prose-strong:text-gray-900 prose-headings:text-gray-900"><div dangerouslySetInnerHTML={{ __html: renderedOutput }} />{isLoading && <BlinkingCursor />}</div>)} </div> </div> );
       };
 
@@ -364,8 +340,7 @@
           useEffect(() => { setPromptText(currentPrompt); }, [currentPrompt, isOpen]);
           if (!isOpen) return null;
           const handleSave = () => onSave(promptText);
-          const handleReset = () => onReset();
-          return ( <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" aria-modal="true" role="dialog"> <div className="bg-white rounded-2xl cartoon-card w-full max-w-3xl max-h-[90vh] flex flex-col"> <div className="flex justify-between items-center p-4 border-b-2 border-gray-200"> <h2 className="text-xl font-bold text-gray-800">Customize System Prompt</h2> <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 rounded-full" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg></button> </div> <div className="p-6 flex-grow overflow-y-auto"> <p className="text-sm text-gray-500 mb-4">You can modify the general rules the AI uses to generate responses. Changes are saved locally in your browser.</p> <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} className="w-full h-full bg-slate-50 rounded-xl p-3 text-gray-800 placeholder-gray-500 transition duration-150 ease-in-out resize-y cartoon-input" rows={18} /> </div> <div className="flex justify-between items-center p-4 border-t-2 border-gray-200"> <button onClick={handleReset} className="text-sm text-gray-500 hover:text-gray-800 font-medium py-2 px-4 rounded-xl transition duration-200">Reset to Default</button> <div className="flex items-center space-x-3"> <button onClick={onClose} className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-xl cartoon-button">Cancel</button> <button onClick={handleSave} className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-xl cartoon-button">Save Changes</button> </div> </div> </div> </div> );
+          return ( <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" aria-modal="true" role="dialog"> <div className="bg-white rounded-2xl cartoon-card w-full max-w-3xl max-h-[90vh] flex flex-col"> <div className="flex justify-between items-center p-4 border-b-2 border-gray-200"> <h2 className="text-xl font-bold text-gray-800">Customize System Prompt</h2> <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 rounded-full" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg></button> </div> <div className="p-6 flex-grow overflow-y-auto"> <p className="text-sm text-gray-500 mb-4">You can modify the general rules the AI uses to generate responses. Changes are saved locally in your browser.</p> <textarea value={promptText} onChange={(e) => setPromptText(e.target.value)} className="w-full h-full bg-slate-50 rounded-xl p-3 text-gray-800 placeholder-gray-500 transition duration-150 ease-in-out resize-y cartoon-input" rows={18} /> </div> <div className="flex justify-between items-center p-4 border-t-2 border-gray-200"> <button onClick={onReset} className="text-sm text-gray-500 hover:text-gray-800 font-medium py-2 px-4 rounded-xl transition duration-200">Reset to Default</button> <div className="flex items-center space-x-3"> <button onClick={onClose} className="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-xl cartoon-button">Cancel</button> <button onClick={handleSave} className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-xl cartoon-button">Save Changes</button> </div> </div> </div> </div> );
       };
 
       const SupportGenerator = ({ ai }) => {
@@ -375,17 +350,13 @@
           const [userInput, setUserInput] = useState('');
           const [selectedFormats, setSelectedFormats] = useState([RESPONSE_FORMATS[0].id]);
           const [isModalOpen, setIsModalOpen] = useState(false);
-          const [isRegenerating, setIsRegenerating] = useState(false);
           const [baseSystemPrompt, setBaseSystemPrompt] = useState(() => localStorage.getItem('customBaseSystemPrompt') || AI_BASE_PROMPT);
-          const [linkFeedback, setLinkFeedback] = useState(() => JSON.parse(localStorage.getItem('linkFeedback') || '{}'));
-          const blockedUrls = useMemo(() => Object.entries(linkFeedback).filter(([, feedback]) => feedback === 'bad').map(([url]) => url), [linkFeedback]);
           
           const handleGenerate = useCallback(async () => {
               setIsLoading(true); setError(null); setOutput('');
               if (!userInput.trim()) { setError("Please enter some context or an issue description."); setIsLoading(false); return; }
               if (selectedFormats.length === 0) { setError("Please select at least one output format."); setIsLoading(false); return; }
               try {
-                  const blockedLinksList = blockedUrls.length > 0 ? blockedUrls.join('\n') : 'No blocked links.';
                   let isFirstStream = true;
                   for (const format of selectedFormats) {
                       if (!isFirstStream) setOutput(prev => prev + '\n\n---\n\n');
@@ -397,22 +368,20 @@
                       }
                       const formatName = RESPONSE_FORMATS.find(f => f.id === format)?.name || format;
                       const dynamicSystemPrompt = `${baseSystemPrompt}\n\n--- FORMAT-SPECIFIC RULES ---\n\nYour task is to generate a response in the "${formatName}" format. You must follow these rules:\n\n${formatRule}`;
-                      const finalSystemPrompt = dynamicSystemPrompt.replace('{blocked_links_list}', blockedLinksList);
 
-                      const stream = generateSupportResponseStream(ai, userInput, format, finalSystemPrompt);
+                      const stream = generateSupportResponseStream(ai, userInput, format, dynamicSystemPrompt);
                       for await (const chunk of stream) setOutput(prev => prev + chunk);
                   }
               } catch (err) { setError(err instanceof Error ? err.message : "An unknown error occurred."); }
               finally { setIsLoading(false); }
-          }, [ai, userInput, selectedFormats, baseSystemPrompt, blockedUrls]);
+          }, [ai, userInput, selectedFormats, baseSystemPrompt]);
           
-          const handleLinkFeedback = useCallback((url, feedback) => { setLinkFeedback(prev => { const newFeedback = { ...prev, [url]: feedback }; localStorage.setItem('linkFeedback', JSON.stringify(newFeedback)); if (feedback === 'bad') setIsRegenerating(true); return newFeedback; }); }, []);
           const handleClearAll = () => { setUserInput(''); setSelectedFormats([RESPONSE_FORMATS[0].id]); setOutput(''); setError(null); };
           const isClearDisabled = !userInput.trim() && !output && !error;
-          useEffect(() => { if (isRegenerating) { setIsRegenerating(false); handleGenerate(); } }, [isRegenerating, handleGenerate]);
           const handleSavePrompt = (newPrompt) => { setBaseSystemPrompt(newPrompt); localStorage.setItem('customBaseSystemPrompt', newPrompt); setIsModalOpen(false); };
-          const handleResetPrompt = () => { setBaseSystemPrompt(AI_BASE_PROMPT); localStorage.removeItem('customBaseSystemPrompt'); };
-          return ( <> <div className="grid grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1 gap-8 h-full"> <InputPanel userInput={userInput} setUserInput={setUserInput} selectedFormats={selectedFormats} setSelectedFormats={setSelectedFormats} onOpenSettings={() => setIsModalOpen(true)} onGenerate={handleGenerate} isLoading={isLoading} isClearDisabled={isClearDisabled} onClearAll={handleClearAll} ai={ai} /> <OutputPanel output={output} isLoading={isLoading} error={error} onRegenerate={handleGenerate} linkFeedback={linkFeedback} onLinkFeedback={handleLinkFeedback} showLinkFeedback={true} /> </div> <PromptModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} currentPrompt={baseSystemPrompt} onSave={handleSavePrompt} onReset={handleResetPrompt} /> </> );
+          const handleResetPrompt = () => { setBaseSystemPrompt(AI_BASE_PROMPT); localStorage.removeItem('customBaseSystemPrompt'); setIsModalOpen(false);};
+          
+          return ( <> <div className="grid grid-cols-1 grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1 gap-8 h-full"> <InputPanel userInput={userInput} setUserInput={setUserInput} selectedFormats={selectedFormats} setSelectedFormats={setSelectedFormats} onOpenSettings={() => setIsModalOpen(true)} onGenerate={handleGenerate} isLoading={isLoading} isClearDisabled={isClearDisabled} onClearAll={handleClearAll} ai={ai} /> <OutputPanel output={output} isLoading={isLoading} error={error} onRegenerate={handleGenerate} /> </div> <PromptModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} currentPrompt={baseSystemPrompt} onSave={handleSavePrompt} onReset={handleResetPrompt} /> </> );
       };
 
       const MainAppContent = ({ ai }) => {
@@ -427,34 +396,95 @@
               </div>
           );
       };
+      
+      const LoginScreen = ({ onLogin, error, isLoading }) => {
+          const [key, setKey] = useState('');
+          const handleSubmit = (e) => {
+              e.preventDefault();
+              onLogin(key);
+          };
+
+          return (
+              <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                  <div className="w-full max-w-md">
+                      <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-8 cartoon-card space-y-6">
+                          <div className="text-center">
+                              <SupportIcon className="w-12 h-12 text-blue-500 mx-auto" />
+                              <h1 className="text-2xl font-bold text-gray-800 mt-4">Support Response Generator</h1>
+                              <p className="text-gray-500 mt-1">Enter your Gemini API key to begin.</p>
+                          </div>
+                          <div>
+                              <label htmlFor="apiKey" className="block text-sm font-bold text-gray-700 mb-1">API Key</label>
+                              <input
+                                  id="apiKey"
+                                  type="password"
+                                  value={key}
+                                  onChange={(e) => setKey(e.target.value)}
+                                  className="w-full bg-slate-50 rounded-xl p-3 text-gray-800 placeholder-gray-400 cartoon-input"
+                                  placeholder="Enter your API key here"
+                                  required
+                                  disabled={isLoading}
+                              />
+                          </div>
+                          {error && <p className="text-sm text-red-600 bg-red-100 p-3 rounded-md">{error}</p>}
+                          <div>
+                              <button type="submit" disabled={isLoading || !key.trim()} className="w-full flex items-center justify-center bg-blue-500 text-white font-bold py-3 px-4 rounded-xl cartoon-button">
+                                  {isLoading ? <><LoadingSpinner />Authenticating...</> : 'Continue'}
+                              </button>
+                          </div>
+                          <p className="text-xs text-center text-gray-500">
+                              You can get your API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 hover:underline">Google AI Studio</a>. Your key is not stored.
+                          </p>
+                      </form>
+                  </div>
+              </div>
+          );
+      };
 
       const App = () => {
-          try {
-            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-            return <MainAppContent ai={ai} />;
-          } catch(e) {
-            console.error(e);
-            const message = e.message.includes('API key') 
-                ? 'Could not initialize the AI service. Please ensure the API key is configured correctly in the environment.'
-                : 'An unexpected error occurred during initialization.';
-            return (
-              <div className="flex items-center justify-center h-screen bg-slate-50">
-                <div className="text-center p-8 bg-white rounded-2xl cartoon-card">
-                  <h2 className="text-xl font-bold text-red-600">Initialization Failed</h2>
-                  <p className="mt-2 text-gray-600">{message}</p>
-                </div>
-              </div>
-            );
+          const [aiInstance, setAiInstance] = useState(null);
+          const [loginError, setLoginError] = useState('');
+          const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+          const handleLogin = async (apiKey) => {
+              if (!apiKey || !apiKey.trim()) {
+                  setLoginError('API key cannot be empty.');
+                  return;
+              }
+              setIsLoggingIn(true);
+              setLoginError('');
+              try {
+                  const ai = new GoogleGenAI({ apiKey });
+                  // A lightweight, inexpensive call to verify the key is valid and has permissions.
+                  await ai.models.countTokens({ model: 'gemini-2.5-flash', contents: 'test' });
+                  setAiInstance(ai);
+              } catch (e) {
+                  console.error("Login failed:", e);
+                  if (e.message && e.message.includes('API key not valid')) {
+                      setLoginError('The provided API key is not valid. Please check it and try again.');
+                  } else if (e.message && e.message.includes('Failed to fetch')) {
+                       setLoginError('A network error occurred. Please check your internet connection.');
+                  } else {
+                      setLoginError('An unexpected error occurred during API key verification.');
+                  }
+              } finally {
+                  setIsLoggingIn(false);
+              }
+          };
+
+          if (!aiInstance) {
+              return <LoginScreen onLogin={handleLogin} error={loginError} isLoading={isLoggingIn} />;
           }
+
+          return <MainAppContent ai={aiInstance} />;
       };
 
       // --- RENDER APP ---
       const rootElement = document.getElementById('root');
       if (!rootElement) throw new Error("Could not find root element");
       const root = ReactDOM.createRoot(rootElement);
-      root.render(<React.StrictMode><App /></React.StrictMode>);
-
-      // --- END OF INLINED CODE ---
+      // React 19 enables Strict Mode by default, so the <React.StrictMode> wrapper is not needed.
+      root.render(<App />);
     </script>
   </body>
 </html>
